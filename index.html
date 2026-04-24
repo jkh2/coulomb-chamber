@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SENTINEL // PARTICLE ANALYSIS SYSTEM v4.1</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: #000811;
+  color: #00FF41;
+  font-family: 'Courier New', Courier, monospace;
+  overflow: hidden;
+  width: 100vw;
+  height: 100vh;
+  user-select: none;
+}
+
+canvas { position: fixed; top: 0; left: 0; z-index: 1; }
+
+.scanlines {
+  position: fixed; inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.07) 2px, rgba(0,0,0,0.07) 4px);
+  z-index: 20; pointer-events: none;
+}
+
+.vignette {
+  position: fixed; inset: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.75) 100%);
+  z-index: 15; pointer-events: none;
+}
+
+.scan-line {
+  position: fixed; left: 222px; right: 222px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0,255,65,0.25), transparent);
+  z-index: 22; pointer-events: none;
+  animation: scan 5s linear infinite;
+}
+
+@keyframes scan {
+  0%   { top: 57px; opacity: 1; }
+  95%  { opacity: 1; }
+  100% { top: calc(100vh - 53px); opacity: 0; }
+}
+
+/* ── TOP BAR ── */
+.top-bar {
+  position: fixed; top: 0; left: 0; right: 0; height: 55px;
+  background: rgba(0,8,17,0.95);
+  border-bottom: 1px solid #00FF41;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 22px; z-index: 30;
+  box-shadow: 0 0 24px rgba(0,255,65,0.15), inset 0 -1px 0 rgba(0,255,65,0.3);
+}
+
+.title-block { display: flex; flex-direction: column; gap: 2px; }
+.title-main  { font-size: 15px; font-weight: bold; letter-spacing: 4px; color: #00FF41; text-shadow: 0 0 12px #00FF41; }
+.title-sub   { font-size: 8px;  letter-spacing: 3px; color: #004422; }
+
+.classified {
+  font-size: 11px; letter-spacing: 6px; color: #FF4444;
+  text-shadow: 0 0 10px #FF0000;
+  animation: blink 1.4s infinite;
+}
+
+.clock { font-size: 14px; letter-spacing: 3px; color: #00CCFF; text-shadow: 0 0 10px #00CCFF; }
+
+/* ── BOTTOM BAR ── */
+.bottom-bar {
+  position: fixed; bottom: 0; left: 0; right: 0; height: 50px;
+  background: rgba(0,8,17,0.95);
+  border-top: 1px solid #00FF41;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 22px; z-index: 30;
+  box-shadow: 0 0 24px rgba(0,255,65,0.15), inset 0 1px 0 rgba(0,255,65,0.3);
+}
+
+.bottom-item { font-size: 10px; letter-spacing: 2px; color: #004422; }
+.bottom-item span { color: #00FF41; }
+.freq { font-size: 12px; letter-spacing: 2px; color: #00CCFF; text-shadow: 0 0 8px #00CCFF; }
+
+/* ── SIDE PANELS ── */
+.panel {
+  position: fixed; top: 55px; width: 220px;
+  height: calc(100vh - 105px);
+  background: rgba(0,6,14,0.92);
+  padding: 12px 10px; z-index: 30;
+  display: flex; flex-direction: column; gap: 10px;
+  overflow: hidden;
+}
+
+.panel-left  { left: 0;  border-right: 1px solid #002211; }
+.panel-right { right: 0; border-left:  1px solid #002211; }
+
+.section {
+  border: 1px solid #001a0d;
+  padding: 8px 9px;
+  background: rgba(0,18,10,0.5);
+  flex-shrink: 0;
+}
+
+.section-label {
+  font-size: 7px; letter-spacing: 3px; color: #004422;
+  border-bottom: 1px solid #001a0d; padding-bottom: 5px; margin-bottom: 7px;
+}
+
+.row {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 9px; letter-spacing: 1px; margin-bottom: 3px;
+}
+
+.lbl  { color: #005533; }
+.val  { color: #00FF41; text-shadow: 0 0 6px rgba(0,255,65,0.6); }
+.val.r{ color: #FF5555; text-shadow: 0 0 6px rgba(255,80,80,0.6); }
+.val.b{ color: #00BFFF; text-shadow: 0 0 6px rgba(0,191,255,0.6); }
+.val.o{ color: #FF9900; text-shadow: 0 0 6px rgba(255,153,0,0.6); }
+
+.bar-wrap { margin-top: 5px; }
+.bar-lbl  { font-size: 7px; letter-spacing: 2px; color: #004422; margin-bottom: 3px; }
+.bar-track {
+  height: 5px; background: #001508;
+  border: 1px solid #002211; overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #002200, #00FF41);
+  box-shadow: 0 0 6px #00FF41;
+  transition: width 0.25s ease;
+}
+.bar-fill.hot { background: linear-gradient(90deg, #220000, #FF4444); box-shadow: 0 0 6px #FF0000; }
+
+.dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #00FF41; box-shadow: 0 0 8px #00FF41;
+  animation: pulse-dot 1.8s infinite;
+}
+.dot.red { background: #FF4444; box-shadow: 0 0 8px #FF0000; }
+
+.status-row { display: flex; align-items: center; gap: 7px; font-size: 9px; letter-spacing: 2px; }
+
+#log-lines { font-size: 7px; letter-spacing: 1px; color: #004422; line-height: 1.7; }
+
+.controls-text { font-size: 7px; letter-spacing: 1px; color: #003318; line-height: 2; }
+
+.alert {
+  background: rgba(40,0,0,0.7);
+  border: 1px solid #FF4444;
+  padding: 6px 8px;
+  font-size: 8px; letter-spacing: 2px;
+  color: #FF4444; text-shadow: 0 0 8px #FF0000;
+  text-align: center;
+  animation: blink 0.7s infinite;
+  display: none;
+}
+.alert.on { display: block; }
+
+/* ── CORNERS ── */
+.corner { position: fixed; width: 36px; height: 36px; z-index: 25; }
+.corner-tl { top: 62px;  left: 226px;  border-top: 2px solid #00FF41; border-left:  2px solid #00FF41; }
+.corner-tr { top: 62px;  right: 226px; border-top: 2px solid #00FF41; border-right: 2px solid #00FF41; }
+.corner-bl { bottom: 56px; left: 226px;  border-bottom: 2px solid #00FF41; border-left:  2px solid #00FF41; }
+.corner-br { bottom: 56px; right: 226px; border-bottom: 2px solid #00FF41; border-right: 2px solid #00FF41; }
+
+@keyframes blink     { 0%,100%{opacity:1} 50%{opacity:0.2} }
+@keyframes pulse-dot { 0%,100%{opacity:1;box-shadow:0 0 8px currentColor} 50%{opacity:0.4;box-shadow:0 0 2px currentColor} }
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+<div class="scanlines"></div>
+<div class="vignette"></div>
+<div class="scan-line"></div>
+
+<div class="corner corner-tl"></div>
+<div class="corner corner-tr"></div>
+<div class="corner corner-bl"></div>
+<div class="corner corner-br"></div>
+
+<!-- TOP BAR -->
+<div class="top-bar">
+  <div class="title-block">
+    <div class="title-main">SENTINEL // PARTICLE ANALYSIS SYSTEM</div>
+    <div class="title-sub">HIGH-ENERGY PHYSICS MONITORING MODULE v4.1 — PREDATOR-HOME-001</div>
+  </div>
+  <div class="classified">⬛ TOP SECRET // SCI ⬛</div>
+  <div class="clock" id="clk">00:00:00 UTC</div>
+</div>
+
+<!-- LEFT PANEL -->
+<div class="panel panel-left">
+
+  <div class="section">
+    <div class="section-label">◈ PARTICLE CENSUS</div>
+    <div class="row"><span class="lbl">ELECTRONS</span><span class="val b" id="ce">0</span></div>
+    <div class="row"><span class="lbl">PROTONS</span>  <span class="val r" id="cp">0</span></div>
+    <div class="row"><span class="lbl">NEUTRONS</span> <span class="val"   id="cn">0</span></div>
+    <div class="row"><span class="lbl">TOTAL</span>    <span class="val o" id="ct">0</span></div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">◈ KINETIC ENERGY</div>
+    <div class="bar-wrap">
+      <div class="bar-lbl">FIELD INTENSITY</div>
+      <div class="bar-track"><div class="bar-fill" id="ebar" style="width:0%"></div></div>
+    </div>
+    <div class="row" style="margin-top:7px"><span class="lbl">TOTAL KE</span><span class="val" id="tke">0.00 MeV</span></div>
+    <div class="row"><span class="lbl">PEAK VEL</span>  <span class="val" id="pv">0.000 c</span></div>
+    <div class="row"><span class="lbl">AVG TEMP</span>  <span class="val o" id="at">0 K</span></div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">◈ CHARGE DISTRIBUTION</div>
+    <div class="bar-wrap">
+      <div class="bar-lbl">NET CHARGE BALANCE</div>
+      <div class="bar-track"><div class="bar-fill" id="cbar" style="width:50%"></div></div>
+    </div>
+    <div class="row" style="margin-top:7px"><span class="lbl">NET CHARGE</span><span class="val" id="nc">+0.00 e</span></div>
+    <div class="row"><span class="lbl">COLLISIONS</span><span class="val o" id="col">0</span></div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">◈ COULOMB FIELD</div>
+    <div class="row"><span class="lbl">ATTRACT PAIRS</span><span class="val b" id="ap">0</span></div>
+    <div class="row"><span class="lbl">REPEL PAIRS</span> <span class="val r" id="rp">0</span></div>
+    <div class="row"><span class="lbl">FIELD STR</span>   <span class="val"   id="fs">0.00 N/C</span></div>
+  </div>
+
+  <div class="alert" id="alrt">⚠ ANOMALY DETECTED</div>
+</div>
+
+<!-- RIGHT PANEL -->
+<div class="panel panel-right">
+
+  <div class="section">
+    <div class="section-label">◈ SYSTEM STATUS</div>
+    <div class="status-row">
+      <div class="dot" id="sdot"></div>
+      <span id="stxt" style="font-size:9px;letter-spacing:2px;color:#00FF41">NOMINAL</span>
+    </div>
+    <div style="margin-top:9px">
+      <div class="row"><span class="lbl">UPTIME</span><span class="val"   id="upt">00:00:00</span></div>
+      <div class="row"><span class="lbl">FPS</span>   <span class="val"   id="fps">0</span></div>
+      <div class="row"><span class="lbl">FRAME</span> <span class="val o" id="frm">0</span></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">◈ SIMULATION PARAMS</div>
+    <div class="row"><span class="lbl">COULOMB K</span><span class="val">8.99×10⁹</span></div>
+    <div class="row"><span class="lbl">TIMESTEP</span> <span class="val">0.016 s</span></div>
+    <div class="row"><span class="lbl">DAMPING</span>  <span class="val">0.9995</span></div>
+    <div class="row"><span class="lbl">BOUNDARY</span> <span class="val">ELASTIC</span></div>
+    <div class="row"><span class="lbl">GRAVITY</span>  <span class="val">0.008 m/s²</span></div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">◈ THREAT ASSESSMENT</div>
+    <div class="row"><span class="lbl">CONTAINMENT</span><span class="val"   id="con">100%</span></div>
+    <div class="row"><span class="lbl">BREACH RISK</span><span class="val r" id="brk">MINIMAL</span></div>
+    <div class="row"><span class="lbl">INTEGRITY</span>  <span class="val"   id="int">STABLE</span></div>
+    <div class="bar-wrap" style="margin-top:5px">
+      <div class="bar-lbl">THREAT LEVEL</div>
+      <div class="bar-track"><div class="bar-fill" id="tbar" style="width:4%"></div></div>
+    </div>
+  </div>
+
+  <div class="section" style="flex:1;overflow:hidden">
+    <div class="section-label">◈ OPERATOR LOG</div>
+    <div id="log-lines"></div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">◈ CONTROLS</div>
+    <div class="controls-text">
+      CLICK ............... ADD ELECTRON<br>
+      RIGHT-CLICK ......... ADD PROTON<br>
+      MIDDLE-CLICK ........ ADD NEUTRON<br>
+      SPACE ............... PERTURB FIELD<br>
+      R ................... RESET CHAMBER
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM BAR -->
+<div class="bottom-bar">
+  <div class="bottom-item">GRID REF: <span id="cur">000.000, 000.000</span></div>
+  <div class="bottom-item">NODE: <span>PREDATOR-HOME-001</span></div>
+  <div class="freq" id="frq">FREQ: 2.856 GHz</div>
+  <div class="bottom-item">OPERATOR: <span>SENTINEL</span></div>
+  <div class="bottom-item">CLEARANCE: <span style="color:#FF4444">TS // SCI</span></div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+
+function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+resize();
+window.addEventListener('resize', resize);
+
+// ── Particle types ──────────────────────────────────────────────────────────
+const T = {
+  E: { charge:-1, color:'#00BFFF', glow:'#0077CC', r:3,  mass:1  },
+  P: { charge:+1, color:'#FF5555', glow:'#CC0000', r:5,  mass:4  },
+  N: { charge: 0, color:'#CCCCCC', glow:'#777777', r:4,  mass:4  },
+};
+
+const K_COULOMB   = 0.09;
+const DAMPING     = 0.9994;
+const CENTER_G    = 0.009;
+const MAX_FORCE   = 9;
+const MAX_SPEED   = 6;
+const TRAIL_LEN   = 28;
+const INTERACT_R  = 200;
+
+let particles = [], frameCount = 0, colCount = 0, startTime = Date.now();
+let fps = 0, fpsCount = 0, lastFpsTime = Date.now();
+
+class Particle {
+  constructor(type, x, y) {
+    this.t  = type;
+    this.x  = x ?? (Math.random() * (canvas.width  - 450) + 225);
+    this.y  = y ?? (Math.random() * (canvas.height - 115) + 62);
+    this.vx = (Math.random() - 0.5) * 3;
+    this.vy = (Math.random() - 0.5) * 3;
+    this.trail = [];
+    this.ke = 0;
+  }
+
+  update(all) {
+    let fx = 0, fy = 0;
+
+    // Soft gravity toward center
+    const cx = canvas.width / 2, cy = canvas.height / 2;
+    const dcx = cx - this.x, dcy = cy - this.y;
+    const dc  = Math.hypot(dcx, dcy);
+    if (dc > 60) { fx += (dcx/dc) * CENTER_G * this.t.mass; fy += (dcy/dc) * CENTER_G * this.t.mass; }
+
+    for (const o of all) {
+      if (o === this) continue;
+      const dx = o.x - this.x, dy = o.y - this.y;
+      const d  = Math.hypot(dx, dy);
+      if (d < 0.5 || d > INTERACT_R) continue;
+
+      const minD = this.t.r + o.t.r + 1;
+      if (d < minD) {
+        const nx = dx/d, ny = dy/d, ov = minD - d;
+        this.x -= nx * ov * 0.5;
+        this.y -= ny * ov * 0.5;
+        const rvx = this.vx - o.vx, rvy = this.vy - o.vy;
+        const dot = rvx*nx + rvy*ny;
+        if (dot > 0) continue;
+        const imp = (2 * dot) / (this.t.mass + o.t.mass);
+        this.vx -= imp * o.t.mass * nx;
+        this.vy -= imp * o.t.mass * ny;
+        colCount++;
+        continue;
+      }
+
+      if (this.t.charge !== 0 && o.t.charge !== 0) {
+        const F  = K_COULOMB * this.t.charge * o.t.charge / (d * d);
+        const nx = dx/d, ny = dy/d;
+        fx -= F * nx;
+        fy -= F * ny;
+      }
+    }
+
+    const fm = Math.hypot(fx, fy);
+    if (fm > MAX_FORCE) { fx = fx/fm*MAX_FORCE; fy = fy/fm*MAX_FORCE; }
+
+    this.vx = (this.vx + fx / this.t.mass) * DAMPING;
+    this.vy = (this.vy + fy / this.t.mass) * DAMPING;
+
+    const sp = Math.hypot(this.vx, this.vy);
+    if (sp > MAX_SPEED) { this.vx = this.vx/sp*MAX_SPEED; this.vy = this.vy/sp*MAX_SPEED; }
+    this.ke = 0.5 * this.t.mass * sp * sp;
+
+    this.trail.push({ x: this.x, y: this.y });
+    if (this.trail.length > TRAIL_LEN) this.trail.shift();
+
+    this.x += this.vx;
+    this.y += this.vy;
+
+    const L = 227, R = canvas.width - 227;
+    const TT = 63, B = canvas.height - 54;
+    if (this.x < L+this.t.r) { this.x = L+this.t.r; this.vx *= -0.8; }
+    if (this.x > R-this.t.r) { this.x = R-this.t.r; this.vx *= -0.8; }
+    if (this.y < TT+this.t.r){ this.y = TT+this.t.r; this.vy *= -0.8; }
+    if (this.y > B-this.t.r) { this.y = B-this.t.r;  this.vy *= -0.8; }
+  }
+
+  draw() {
+    // Trail
+    for (let i = 1; i < this.trail.length; i++) {
+      const a = i / this.trail.length;
+      ctx.beginPath();
+      ctx.strokeStyle = this.t.color + Math.floor(a * 70).toString(16).padStart(2,'0');
+      ctx.lineWidth = this.t.r * a * 0.45;
+      ctx.moveTo(this.trail[i-1].x, this.trail[i-1].y);
+      ctx.lineTo(this.trail[i].x,   this.trail[i].y);
+      ctx.stroke();
+    }
+
+    // Outer glow ring
+    ctx.save();
+    ctx.shadowColor = this.t.glow;
+    ctx.shadowBlur  = 18;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.t.r + 1.5, 0, Math.PI * 2);
+    ctx.strokeStyle = this.t.color + '44';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Core
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.t.r, 0, Math.PI * 2);
+    ctx.fillStyle = this.t.color;
+    ctx.fill();
+    ctx.restore();
+
+    // Specular highlight
+    ctx.beginPath();
+    ctx.arc(this.x - this.t.r*0.3, this.y - this.t.r*0.35, this.t.r*0.28, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fill();
+  }
+}
+
+function initParticles() {
+  particles = []; colCount = 0;
+  for (let i = 0; i < 28; i++) particles.push(new Particle(T.E));
+  for (let i = 0; i < 14; i++) particles.push(new Particle(T.P));
+  for (let i = 0; i <  8; i++) particles.push(new Particle(T.N));
+}
+initParticles();
+
+// ── Grid ────────────────────────────────────────────────────────────────────
+function drawGrid() {
+  const L = 222, R = canvas.width - 222, TT = 57, B = canvas.height - 52;
+  ctx.strokeStyle = 'rgba(0,45,25,0.22)';
+  ctx.lineWidth = 0.5;
+  for (let x = L; x <= R; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, TT); ctx.lineTo(x, B); ctx.stroke();
+  }
+  for (let y = TT; y <= B; y += 40) {
+    ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke();
+  }
+  // Crosshair
+  const cx = canvas.width/2, cy = canvas.height/2;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0,90,50,0.35)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([5,12]);
+  ctx.beginPath(); ctx.moveTo(cx-80,cy); ctx.lineTo(cx+80,cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx,cy-80); ctx.lineTo(cx,cy+80); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+// ── Force lines ─────────────────────────────────────────────────────────────
+function drawForceLines() {
+  ctx.save();
+  ctx.setLineDash([3, 5]);
+  for (let i = 0; i < particles.length; i++) {
+    const a = particles[i];
+    if (a.t.charge === 0) continue;
+    for (let j = i+1; j < particles.length; j++) {
+      const b = particles[j];
+      if (b.t.charge === 0) continue;
+      const d = Math.hypot(b.x-a.x, b.y-a.y);
+      if (d > 110) continue;
+      const s = (1 - d/110) * 0.35;
+      const attr = a.t.charge * b.t.charge < 0;
+      ctx.strokeStyle = attr
+        ? `rgba(0,180,255,${s})`
+        : `rgba(255,80,80,${s})`;
+      ctx.lineWidth = s * 2;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+  }
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+// ── HUD log ─────────────────────────────────────────────────────────────────
+let logLines = [];
+function addLog(msg) {
+  const ts = new Date().toTimeString().slice(0,8);
+  logLines.push(`[${ts}] ${msg}`);
+  if (logLines.length > 8) logLines.shift();
+  document.getElementById('log-lines').innerHTML =
+    logLines.map(l => `<div>${l}</div>`).join('');
+}
+
+const LOG_MSGS = [
+  'FIELD CALIBRATION NOMINAL',
+  'COULOMB SENSORS ACTIVE',
+  'CONTAINMENT FIELD STABLE',
+  'CHARGE BALANCE VERIFIED',
+  'ELECTRON STREAM NOMINAL',
+  'PROTON DENSITY ELEVATED',
+  'TRACKING TRAJECTORIES',
+  'FIELD LINE MAPPING COMPLETE',
+  'RECALIBRATING SENSORS...',
+  'ANOMALOUS CLUSTER DETECTED',
+  'ENERGY SPIKE — MONITORING',
+  'COULOMB EQUILIBRIUM REACHED',
+];
+let logIdx = 0;
+setInterval(() => { addLog(LOG_MSGS[logIdx++ % LOG_MSGS.length]); }, 2800);
+addLog('SYSTEM ONLINE');
+addLog('PARTICLE CHAMBER ACTIVE');
+addLog('ALL SENSORS NOMINAL');
+
+// ── Stats update ─────────────────────────────────────────────────────────────
+function updateStats() {
+  let ec=0, pc=0, nc=0, ke=0, pv=0, charge=0, ap=0, rp=0;
+
+  for (const p of particles) {
+    if (p.t.charge < 0) ec++;
+    else if (p.t.charge > 0) pc++;
+    else nc++;
+    ke += p.ke;
+    const sp = Math.hypot(p.vx, p.vy);
+    if (sp > pv) pv = sp;
+    charge += p.t.charge;
+  }
+
+  for (let i = 0; i < particles.length; i++) {
+    const a = particles[i];
+    if (a.t.charge === 0) continue;
+    for (let j = i+1; j < particles.length; j++) {
+      const b = particles[j];
+      if (b.t.charge === 0) continue;
+      const d = Math.hypot(b.x-a.x, b.y-a.y);
+      if (d > 110) continue;
+      (a.t.charge * b.t.charge < 0 ? ap++ : rp++);
+    }
+  }
+
+  g('ce').textContent = ec;
+  g('cp').textContent = pc;
+  g('cn').textContent = nc;
+  g('ct').textContent = particles.length;
+  g('tke').textContent = ke.toFixed(2) + ' MeV';
+  g('pv').textContent  = (pv / MAX_SPEED).toFixed(3) + ' c';
+  g('at').textContent  = Math.floor(ke * 900 / Math.max(1, particles.length)) + ' K';
+  g('nc').textContent  = (charge >= 0 ? '+' : '') + charge.toFixed(2) + ' e';
+  g('col').textContent = colCount;
+  g('ap').textContent  = ap;
+  g('rp').textContent  = rp;
+  g('fs').textContent  = (ap * K_COULOMB + rp * K_COULOMB * 0.5).toFixed(2) + ' N/C';
+  g('frm').textContent = frameCount;
+
+  // Energy bar
+  const epct = Math.min(100, ke / 1.8);
+  const eb = g('ebar');
+  eb.style.width = epct + '%';
+  eb.className = epct > 72 ? 'bar-fill hot' : 'bar-fill';
+
+  // Charge bar (50 = neutral)
+  const cpct = 50 + charge / Math.max(1, particles.length) * 18;
+  g('cbar').style.width = Math.max(5, Math.min(95, cpct)) + '%';
+
+  // Threat
+  const threat = Math.min(100, epct * 0.55 + rp * 1.8 + (colCount % 60) * 0.4);
+  g('tbar').style.width = threat + '%';
+  g('con').textContent  = Math.max(0, Math.floor(100 - threat * 0.28)) + '%';
+  g('brk').textContent  = threat > 68 ? 'ELEVATED' : threat > 42 ? 'MODERATE' : 'MINIMAL';
+  g('int').textContent  = threat > 68 ? 'STRESSED' : 'STABLE';
+
+  const alertEl = g('alrt');
+  alertEl.className = threat > 64 ? 'alert on' : 'alert';
+
+  // Status dot
+  if (threat > 64) {
+    g('sdot').className = 'dot red';
+    g('stxt').style.color = '#FF4444';
+    g('stxt').textContent = 'ELEVATED';
+  } else {
+    g('sdot').className = 'dot';
+    g('stxt').style.color = '#00FF41';
+    g('stxt').textContent = 'NOMINAL';
+  }
+
+  // Freq wobble
+  g('frq').textContent = 'FREQ: ' + (2.856 + Math.sin(Date.now()/3100)*0.004).toFixed(3) + ' GHz';
+}
+
+function updateClock() {
+  const now     = new Date();
+  const elapsed = Math.floor((Date.now() - startTime) / 1000);
+  const h = String(Math.floor(elapsed/3600)).padStart(2,'0');
+  const m = String(Math.floor((elapsed%3600)/60)).padStart(2,'0');
+  const s = String(elapsed%60).padStart(2,'0');
+  g('clk').textContent = now.toUTCString().split(' ')[4] + ' UTC';
+  g('upt').textContent = `${h}:${m}:${s}`;
+}
+
+function g(id) { return document.getElementById(id); }
+
+// ── Main loop ────────────────────────────────────────────────────────────────
+let lastUpdate = 0;
+function loop() {
+  ctx.fillStyle = '#000811';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  drawGrid();
+  drawForceLines();
+
+  for (const p of particles) { p.update(particles); p.draw(); }
+
+  frameCount++;
+  fpsCount++;
+  const now = Date.now();
+  if (now - lastFpsTime >= 1000) {
+    fps = fpsCount; fpsCount = 0; lastFpsTime = now;
+    g('fps').textContent = fps;
+  }
+  if (now - lastUpdate > 140) {
+    updateStats();
+    updateClock();
+    lastUpdate = now;
+  }
+
+  requestAnimationFrame(loop);
+}
+loop();
+
+// ── Input ────────────────────────────────────────────────────────────────────
+function inBounds(x) { return x > 226 && x < canvas.width - 226; }
+
+canvas.addEventListener('click', e => {
+  if (!inBounds(e.clientX)) return;
+  particles.push(new Particle(T.E, e.clientX, e.clientY));
+  addLog('ELECTRON INJECTED AT ' + e.clientX + ',' + e.clientY);
+});
+
+canvas.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  if (!inBounds(e.clientX)) return;
+  particles.push(new Particle(T.P, e.clientX, e.clientY));
+  addLog('PROTON INJECTED AT ' + e.clientX + ',' + e.clientY);
+});
+
+canvas.addEventListener('mousedown', e => {
+  if (e.button === 1) {
+    e.preventDefault();
+    if (!inBounds(e.clientX)) return;
+    particles.push(new Particle(T.N, e.clientX, e.clientY));
+    addLog('NEUTRON INJECTED AT ' + e.clientX + ',' + e.clientY);
+  }
+});
+
+canvas.addEventListener('mousemove', e => {
+  g('cur').textContent = e.clientX.toFixed(3).padStart(8,'0') + ', ' + e.clientY.toFixed(3).padStart(8,'0');
+});
+
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    for (const p of particles) { p.vx = (Math.random()-0.5)*5; p.vy = (Math.random()-0.5)*5; }
+    addLog('FIELD PERTURBATION APPLIED');
+  }
+  if (e.code === 'KeyR') {
+    initParticles();
+    addLog('CHAMBER RESET — ALL PARTICLES CLEARED');
+  }
+});
+</script>
+</body>
+</html>
